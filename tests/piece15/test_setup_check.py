@@ -1,4 +1,6 @@
 """Piece 15: what /second-nature:setup checks and offers (cross-platform 2)."""
+import json
+
 import pytest
 
 import setup
@@ -82,5 +84,5 @@ def test_vault_list_check_needs_the_memory_home_in_the_list(tmp_path, monkeypatc
     monkeypatch.setattr(setup.home, 'obsidian_config', lambda: config)
     monkeypatch.setattr(setup.home, 'find_home', lambda: memory)
     assert setup.home_listed() is False
-    config.write_text('{"vaults": {"a": {"path": "%s"}}}' % memory)
+    config.write_text(json.dumps({'vaults': {'a': {'path': str(memory)}}}))
     assert setup.home_listed() is True

@@ -96,8 +96,10 @@ def home_listed():
         data = home._vaults(home.obsidian_config())  # pylint: disable=protected-access
         if data is None:
             return False
-        wanted = os.path.realpath(str(home.find_home()))
-        return any(os.path.realpath(str(v.get('path', ''))) == wanted
+        def same(path):
+            return os.path.normcase(os.path.realpath(str(path)))
+        wanted = same(home.find_home())
+        return any(same(v.get('path', '')) == wanted
                    for v in data['vaults'].values() if isinstance(v, dict))
     except Exception:  # pylint: disable=broad-except
         return False
