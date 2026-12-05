@@ -1,0 +1,84 @@
+# The install hook on a clean machine of each kind: what a new person's first session runs (plugin/hooks/hooks.json),
+# then the memory itself through it: the home made by setup, the core loaded at session start, a save and a search.
+# Windows runs it in Git Bash, as Claude Code does there. The plugin never uses the runner's own Python: hook.sh
+# installs the tested uv and uv's own Python into the data folder (docs/design/cross-platform.md, section 4).
+name: fresh install
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: paths as Claude Code gives them
+        run: |
+          root="$GITHUB_WORKSPACE/plugin"; tmp="$RUNNER_TEMP"
+          if command -v cygpath >/dev/null; then root=$(cygpath -m "$root"); tmp=$(cygpath -m "$tmp"); fi
+          echo "CLAUDE_PLUGIN_ROOT=$root" >> "$GITHUB_ENV"
+          echo "CLAUDE_PLUGIN_DATA=$tmp/plugins/data/second-nature-second-nature" >> "$GITHUB_ENV"
+          echo "SECOND_NATURE_HOME=$tmp/memory" >> "$GITHUB_ENV"
+          git config --global user.name "fresh install"
+          git config --global user.email "ci@example.invalid"
+          git config --global init.defaultBranch main
+      - name: 1. the session line and the report before the install
+        run: |
+          sh "$CLAUDE_PLUGIN_ROOT/scripts/hook.sh" status
+          out=$(sh "$CLAUDE_PLUGIN_ROOT/scripts/hook.sh" report); echo "$out"
+          case "$out" in "not installed yet:"*) ;; *) exit 1 ;; esac
+      - name: 2. the background install, under 600 s
+        run: |
+          start=$(date +%s)
+          sh "$CLAUDE_PLUGIN_ROOT/scripts/hook.sh" install
+          took=$(( $(date +%s) - start )); echo "took ${took}s"
+          cat "$CLAUDE_PLUGIN_DATA/install.log"
+          cat "$CLAUDE_PLUGIN_DATA/install.state"
+          [ "$(cut -d' ' -f1 "$CLAUDE_PLUGIN_DATA/install.state")" = done ]
+          [ "$took" -lt 600 ]
+      - name: 3. setup reports ready
+        run: |
+          out=$(sh "$CLAUDE_PLUGIN_ROOT/scripts/hook.sh" setup); echo "$out"
+          case "$out" in "ready: second-nature's own Python is installed"*) ;; *) exit 1 ;; esac
+          test -z "$(sh "$CLAUDE_PLUGIN_ROOT/scripts/hook.sh" status)"
+      - name: 4. setup makes the memory home
+        run: |
+          out=$(sh "$CLAUDE_PLUGIN_ROOT/scripts/hook.sh" home); echo "$out"
+          [ "$out" = "memory home: $SECOND_NATURE_HOME" ]
+          sh "$CLAUDE_PLUGIN_ROOT/scripts/hook.sh" run scripts/setup.py check
+      - name: 5. session start loads the core
+        run: |
+          mkdir -p "$SECOND_NATURE_HOME/Rules"
+          printf -- '---\ntype: "rule"\ntitle: "Fresh install rule"\n---\n\nThe fresh-install rule: kestrel invoices go out on Tuesdays.\n' > "$SECOND_NATURE_HOME/Rules/Fresh install rule.md"
+          git -C "$SECOND_NATURE_HOME" add -A && git -C "$SECOND_NATURE_HOME" commit -q -m "a core rule"
+          out=$(echo '{"session_id":"ci","source":"startup","cwd":"'"$SECOND_NATURE_HOME"'"}' | sh "$CLAUDE_PLUGIN_ROOT/scripts/hook.sh" run hooks/session_start.py)
+          echo "$out"
+          echo "$out" | grep -q 'second-nature core:'
+          echo "$out" | grep -q 'kestrel invoices go out on Tuesdays'
+      - name: 6. a save and a search work
+        run: |
+          sh "$CLAUDE_PLUGIN_ROOT/scripts/hook.sh" run memory/door.py save --subject "deploy port" --text "The deploy port is 4317." --scope everywhere --kind lasting --source person
+          out=$(sh "$CLAUDE_PLUGIN_ROOT/scripts/hook.sh" run memory/door.py search --query "deploy port"); echo "$out"
+          echo "$out" | grep -q '4317'
+          out=$(echo '{"session_id":"ci","prompt":"which deploy port do we use","cwd":"'"$SECOND_NATURE_HOME"'"}' | sh "$CLAUDE_PLUGIN_ROOT/scripts/hook.sh" run hooks/search_on_prompt.py); echo "$out"
+          echo "$out" | grep -q '4317'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 7. the piece 15 tests
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          python -m pip install --quiet pytest
+          python -m pytest -q tests/piece15
+      - name: 8. size
+        if: always()
+        run: du -sh "$CLAUDE_PLUGIN_DATA" || true

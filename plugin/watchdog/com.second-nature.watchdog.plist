@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Template: second-nature's watchdog, run by launchd every 15 minutes (decision 0025).
+  Replace __PLUGIN_ROOT__ with the plugin folder, __HOME__ with your home folder and __PYTHON__ with the Python (the plugin's own, or /usr/bin/python3), then install it
+  as plugin/watchdog/README.md says. Installing it is done at the switch, never by the build.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.second-nature.watchdog</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>__PYTHON__</string>
+    <string>__PLUGIN_ROOT__/watchdog/watchdog.py</string>
+  </array>
+  <key>StartInterval</key>
+  <integer>900</integer>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>__HOME__/Library/Logs/second-nature-watchdog.log</string>
+  <key>StandardErrorPath</key>
+  <string>__HOME__/Library/Logs/second-nature-watchdog.log</string>
+</dict>
+</plist>

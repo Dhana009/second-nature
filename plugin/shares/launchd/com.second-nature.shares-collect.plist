@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Template: second-nature's share inbox, collect.py every 5 minutes.
+  install_launchd.sh fills __PLUGIN_ROOT__, __HOME__, __PATH__ and __PYTHON__ and writes it to ~/Library/LaunchAgents;
+  loading it is a separate step (plugin/README.md, "The share inbox").
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.second-nature.shares-collect</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>__PYTHON__</string>
+    <string>__PLUGIN_ROOT__/shares/collect.py</string>
+  </array>
+  <key>StartInterval</key>
+  <integer>300</integer>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>LowPriorityIO</key>
+  <true/>
+  <key>Nice</key>
+  <integer>10</integer>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>__PATH__</string>
+  </dict>
+  <key>StandardOutPath</key>
+  <string>__HOME__/Library/Logs/second-nature-shares.log</string>
+  <key>StandardErrorPath</key>
+  <string>__HOME__/Library/Logs/second-nature-shares.log</string>
+</dict>
+</plist>

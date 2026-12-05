@@ -1,0 +1,24 @@
+{
+  "name": "second-nature",
+  "description": "second-nature: a memory layer for Claude Code that keeps what you said, your corrections and your project facts, and finds them when they matter.",
+  "owner": {
+    "name": "second-nature authors"
+  },
+  "plugins": [
+    {
+      "name": "second-nature",
+      "source": "./plugin",
+      "description": "Memory for Claude Code: a core that always loads, facts and episodes found per message, corrections turned into checks, health you can see.",
+      "version": "0.5.0",
+      "author": {
+        "name": "second-nature authors"
+      },
+      "keywords": [
+        "memory",
+        "claude-code",
+        "hooks"
+      ],
+      "category": "productivity"
+    }
+  ]
+}

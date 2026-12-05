@@ -1,0 +1,424 @@
+{
+  "name": "second-nature",
+  "version": "0.5.0",
+  "description": "One memory for Claude Code across every project: a core loaded in full at session start, and plain-file facts searched by code with every message, all behind one door.",
+  "author": {
+    "name": "second-nature authors"
+  },
+  "keywords": [
+    "memory",
+    "second-nature",
+    "agent-memory"
+  ],
+  "userConfig": {
+    "memoryHome": {
+      "type": "string",
+      "title": "Memory home",
+      "description": "The folder that holds the memory: a private git folder of plain files that is also an Obsidian vault (Home.md, Projects/, Everywhere/, Rules/). Left unchanged, an existing ~/.second-nature memory keeps being used.",
+      "default": "~/Second Nature"
+    },
+    "coreLimit": {
+      "type": "number",
+      "title": "Core size limit",
+      "description": "The most characters the core, loaded in full at every session start, should hold.",
+      "default": 10000
+    },
+    "linesPerMessage": {
+      "type": "number",
+      "title": "Lines per message",
+      "description": "How many memory lines the search adds to each message, at most.",
+      "default": 5
+    },
+    "knowledgeLines": {
+      "type": "number",
+      "title": "Knowledge lines per message",
+      "description": "With Unfold also on, how many of its ideas are added to each message below the memory lines, at most; an idea is added only when it holds minMatchWords of the message's content words.",
+      "default": 3
+    },
+    "minMatchWords": {
+      "type": "number",
+      "title": "Words an entry must match",
+      "description": "A memory is added to a message only when it holds at least this many different content words of the message (all of them when the message has fewer); so a message may add nothing.",
+      "default": 2
+    },
+    "relativeScore": {
+      "type": "number",
+      "title": "Weakest match kept (share of the best)",
+      "description": "A memory is added to a message only when its match score is at least this share (0 to 1) of the best match of its kind in the same search: a fact against the best fact, the person's past words (an episode) against the best episode; so weak matches behind a strong one are left out.",
+      "default": 0.7
+    },
+    "subjectWeight": {
+      "type": "number",
+      "title": "Subject weight",
+      "description": "How many times more a word in a memory's subject (its short name) counts than a word in its text when matches are ranked.",
+      "default": 5
+    },
+    "maxQueryWords": {
+      "type": "number",
+      "title": "Words a message searches with, at most",
+      "description": "The most content words of one message the memory search uses: the rarest in the memory, so a long pasted message stays fast.",
+      "default": 12
+    },
+    "commonWordShare": {
+      "type": "number",
+      "title": "Common word share",
+      "description": "A word held by more than this share (0 to 1) of the memory's entries, and by more than 4 x linesPerMessage entries, is common: when a message searches the memory it never finds a memory on its own, only beside a rarer word.",
+      "default": 0.05
+    },
+    "episodeSearchMonths": {
+      "type": "number",
+      "title": "Past sessions searched (months)",
+      "description": "Each message searches the person's words of the sessions of the last this many months; older ones only when asked (search --all-time). Facts have no age limit.",
+      "default": 3
+    },
+    "lineChars": {
+      "type": "number",
+      "title": "Memory line length (characters)",
+      "description": "Each memory line added to a message shows at most this many characters of its text, cut with an ellipsis.",
+      "default": 300
+    },
+    "promptChars": {
+      "type": "number",
+      "title": "Memory per message (characters)",
+      "description": "The most characters of memory added to one message, header included; a line that does not fit is left out whole.",
+      "default": 2000
+    },
+    "rebuildInHookFiles": {
+      "type": "number",
+      "title": "Rebuild at session end up to (files)",
+      "description": "Session end rebuilds a missing or broken search index only while the memory holds at most this many fact and episode files; a larger one is left to the watchdog and reindex.",
+      "default": 2000
+    },
+    "promoteAfterProjects": {
+      "type": "number",
+      "title": "Everywhere after projects",
+      "description": "An entry saved in this many different projects is also saved for everywhere.",
+      "default": 2
+    },
+    "hookStaleMinutes": {
+      "type": "number",
+      "title": "Hook stale after (minutes)",
+      "description": "A hook is shown to the person as stopped when the event it serves (a session beginning, a message sent) happened this many minutes after its last heartbeat; the watchdog when its heartbeat is this old.",
+      "default": 60
+    },
+    "weeklyStaleHours": {
+      "type": "number",
+      "title": "Weekly job late after (hours)",
+      "description": "The weekly health run is shown as stopped this many hours after it is due (7 days after its last run).",
+      "default": 24
+    },
+    "coreWarnPercent": {
+      "type": "number",
+      "title": "Core warning at (percent)",
+      "description": "At this percent of the core size limit, the person is warned that the core is filling; nothing is ever cut.",
+      "default": 80
+    },
+    "notifyCommand": {
+      "type": "string",
+      "title": "Notify command",
+      "description": "The command the watchdog runs to tell the person a job has stopped; it gets the title and the message as its last two arguments.",
+      "default": "osascript -e 'on run argv' -e 'display notification (item 2 of argv) with title (item 1 of argv)' -e 'end run'"
+    },
+    "transcriptDirs": {
+      "type": "string",
+      "title": "Transcript folders",
+      "description": "Folders holding Claude Code's session transcripts (*.jsonl), joined by ':'. Hooks are judged by the sessions begun and messages sent there.",
+      "default": "~/.claude/projects"
+    },
+    "activityCacheSeconds": {
+      "type": "number",
+      "title": "Session activity cache (seconds)",
+      "description": "How long the answer to \"when did a session last begin, and the person last send a message\" is reused before the transcripts are read again. 0 never reuses it.",
+      "default": 60,
+      "min": 0
+    },
+    "questionsPerDay": {
+      "type": "number",
+      "title": "Questions a day",
+      "description": "The most waiting questions (a fact held as unsure, a fact the core overrules, a core change) shown to the person a day, at session start.",
+      "default": 3
+    },
+    "stillTrueMonths": {
+      "type": "number",
+      "title": "\"Still true?\" after (months)",
+      "description": "A core file not confirmed for this many months is put on the monthly \"still true?\" list for the person.",
+      "default": 3
+    },
+    "skillTrialDays": {
+      "type": "number",
+      "title": "Skill trial (days)",
+      "description": "A skill an agent writes starts on trial for this many days; whether it is kept is judged by the person's corrections on matching jobs.",
+      "default": 14
+    },
+    "notPersonPrefixes": {
+      "type": "string",
+      "title": "Not the person's words (prefixes)",
+      "description": "A prompt that starts with one of these, joined by '|', is not the person's own words (an Orca worker spec, a scheduled task, a lead's message, text Claude Code adds) and is never caught as a correction.",
+      "default": "You are working inside Orca|Please carry out this task from my Orca coordinator|[SCHEDULED TASK|[Cross-session delivery notice]|This session is being continued|<command-|Caveat:|<task-notification|<system-reminder|You have 1 orchestration message|From the lead|Coordinator:|Lead check|Lead correction|Orchestrator check|Supervise "
+    },
+    "notDjPrefixes": {
+      "type": "string",
+      "title": "Not the person's words (prefixes), old name",
+      "description": "The old name of notPersonPrefixes, still read when it is set and notPersonPrefixes is not.",
+      "default": "You are working inside Orca|Please carry out this task from my Orca coordinator|[SCHEDULED TASK|[Cross-session delivery notice]|This session is being continued|<command-|Caveat:|<task-notification|<system-reminder|You have 1 orchestration message|From the lead|Coordinator:|Lead check|Lead correction|Orchestrator check|Supervise "
+    },
+    "personName": {
+      "type": "string",
+      "title": "The person's name",
+      "description": "The name the memory calls its person by, such as in a chat's messages heading. Left empty, it says \"the person\".",
+      "default": ""
+    },
+    "workerSessionPrefix": {
+      "type": "string",
+      "title": "Worker session starts with",
+      "description": "A session whose first prompt starts with this is a worker's: none of its prompts is caught as the person's correction.",
+      "default": "You are working inside Orca"
+    },
+    "correctionStartMarkers": {
+      "type": "string",
+      "title": "Correction start markers",
+      "description": "Words that make a prompt of the person's a correction when they open it or one of its clauses within its first 60 characters, joined by '|' (case ignored, whole words).",
+      "default": "no|no,|nope|don't|do not|never|stop|wrong|wait|not that"
+    },
+    "correctionStrongMarkers": {
+      "type": "string",
+      "title": "Correction strong markers",
+      "description": "Phrases that make a prompt of the person's a correction wherever they stand, joined by '|' (case ignored, whole words).",
+      "default": "i told you|i already told|i said|not like that|why did you|why are you|you forgot|again and again|how many times|that's wrong|this is wrong|not what i asked|i asked you"
+    },
+    "stopWords": {
+      "type": "string",
+      "title": "Stop words",
+      "description": "Common words left out when two corrections are compared and when a message searches the memory, joined by '|'.",
+      "default": "the|and|for|are|but|not|nor|yet|you|your|yours|yourself|yourselves|our|ours|ourselves|they|them|their|theirs|themselves|this|that|these|those|with|without|from|into|onto|about|above|below|over|under|again|then|than|there|here|when|where|why|how|what|which|who|whom|whose|all|any|both|each|few|more|most|other|some|such|only|own|same|too|very|can|will|just|should|would|could|shall|may|might|must|now|has|have|had|having|was|were|been|being|did|does|doing|done|his|her|hers|him|himself|herself|its|itself|she|myself|off|out|while|because|until|against|between|through|during|before|after|also|let|get|got|never|don't|doesn't|didn't|won't|can't|isn't|aren't|wasn't|weren't|haven't|hasn't|hadn't|shouldn't|wouldn't|couldn't|i'm|i've|i'd|i'll|you're|you've|you'd|you'll|it's|that's|there's|let's|okay|yeah|like|really|actually|kind|sort|gonna|going|thing|things|lot|much|many|right|well|an|as|at|be|by|do|go|he|if|in|is|it|me|my|no|of|on|or|so|to|up|us|we|a|i|ok|hi|oh|um"
+    },
+    "correctionMatchThreshold": {
+      "type": "number",
+      "title": "Same correction at (overlap)",
+      "description": "Two corrections are the same when their content words overlap by at least this much (Jaccard, 0 to 1), compared with the first correction of a group.",
+      "default": 0.35
+    },
+    "checkAfterSessions": {
+      "type": "number",
+      "title": "A correction becomes a check after (sessions)",
+      "description": "A correction caught in this many different sessions is listed as repeated: a candidate for a check.",
+      "default": 2
+    },
+    "logDays": {
+      "type": "number",
+      "title": "A new check only logs for (days)",
+      "description": "A check the person approved first only records its fires for this many days; then promote-check may make it warn. 0 lets it warn at once.",
+      "default": 7,
+      "min": 0
+    },
+    "retireAfterMonths": {
+      "type": "number",
+      "title": "Retire an idle check after (months)",
+      "description": "A check that has not fired for this many months is proposed to the person for retirement at session start.",
+      "default": 3
+    },
+    "compactChars": {
+      "type": "number",
+      "title": "After compaction (characters)",
+      "description": "After a compaction, session start adds what the person said in this session before it (the person's corrections in the person's own words, the session's memory writes, the person's recorded answers), at most this many characters; an entry that does not fit is left out whole and a last line says how many.",
+      "default": 3000
+    },
+    "sayItOnceHandoffs": {
+      "type": "string",
+      "title": "say-it-once handoffs folder",
+      "description": "The folder where the say-it-once plugin writes each session's handoff (<session id>.md). When it holds one for a session, the session's episode keeps it, marked as the agent's words, not the person's.",
+      "default": "~/.claude/say-it-once"
+    },
+    "sharesHome": {
+      "type": "string",
+      "title": "Shares home",
+      "description": "The folder that keeps every share sent to the share bot on Telegram, one folder per item. Empty means <memoryHome>/shares.",
+      "default": ""
+    },
+    "sharesEnvFile": {
+      "type": "string",
+      "title": "Shares bot env file",
+      "description": "The env file holding the share bot token (key TELEGRAM_BOT_TOKEN). Use a bot of its own: if another program also reads this bot's messages, Telegram returns errors (409) or each program takes messages the other never sees. An access.json beside it is required and lists the Telegram user ids whose messages are kept (allowFrom); without it nothing is kept.",
+      "default": "~/.claude/channels/second-nature-shares/.env"
+    },
+    "sharesTelegramApi": {
+      "type": "string",
+      "title": "Telegram Bot API address",
+      "description": "The Bot API address the share collector calls.",
+      "default": "https://api.telegram.org"
+    },
+    "sharesReaction": {
+      "type": "string",
+      "title": "Shares reaction",
+      "description": "The reaction the collector puts on each message it saved (Telegram allows bots only its fixed reaction list, which has no check mark). Empty sends none.",
+      "default": "👍"
+    },
+    "sharesDownloadGiveUpHours": {
+      "type": "number",
+      "title": "Give up on a file after (hours)",
+      "description": "A file Telegram keeps refusing is retried on every run; after this many hours from the first failure the item is kept without it.",
+      "default": 24
+    },
+    "sharesReasonMinutes": {
+      "type": "number",
+      "title": "Reason window (minutes)",
+      "description": "A voice note sent within this many minutes after a link is that link's reason.",
+      "default": 10
+    },
+    "speechToolsDir": {
+      "type": "string",
+      "title": "Speech tools folder",
+      "description": "Where install_speech.sh builds FluidAudio's command-line tool (fluidaudiocli).",
+      "default": "~/.local/share/second-nature/fluidaudio"
+    },
+    "speechModelVersion": {
+      "type": "string",
+      "title": "Speech model version",
+      "description": "The Parakeet model version fluidaudiocli transcribes with (FluidVoice's copy in ~/Library/Application Support/FluidAudio/Models).",
+      "default": "v2"
+    },
+    "ffmpegCommand": {
+      "type": "string",
+      "title": "ffmpeg command",
+      "description": "The ffmpeg that turns Telegram's voice files into 16 kHz mono wav.",
+      "default": "ffmpeg"
+    },
+    "whisperCommand": {
+      "type": "string",
+      "title": "Whisper command",
+      "description": "The fallback speech-to-text tool, used when fluidaudiocli is missing.",
+      "default": "mlx_whisper"
+    },
+    "whisperModel": {
+      "type": "string",
+      "title": "Whisper model",
+      "description": "The model the fallback Whisper uses.",
+      "default": "mlx-community/whisper-large-v3-turbo"
+    },
+    "speechTimeoutSeconds": {
+      "type": "number",
+      "title": "Speech time limit (seconds)",
+      "description": "The longest one voice note may take to become text (the first run ever takes about 4 minutes while macOS prepares the model).",
+      "default": 600
+    },
+    "prepClaudeSettings": {
+      "type": "string",
+      "title": "Settings for the prep run",
+      "description": "JSON passed to the unattended claude run with --settings; by default it switches this plugin off for that run, so the run is never recorded as the person's words.",
+      "default": "{\"enabledPlugins\": {\"second-nature@second-nature\": false}}"
+    },
+    "claudeCommand": {
+      "type": "string",
+      "title": "Claude command",
+      "description": "The claude program the share prep runs (claude -p, prompt on stdin).",
+      "default": "~/.local/bin/claude"
+    },
+    "prepBatch": {
+      "type": "number",
+      "title": "Shares prepared per run",
+      "description": "The most share items one prep run puts in its one prompt.",
+      "default": 5
+    },
+    "prepMaxTries": {
+      "type": "number",
+      "title": "Prep tries per item",
+      "description": "A share item whose prep failed this many times is not tried again by the schedule; /unpack still prepares it.",
+      "default": 2
+    },
+    "prepCallsPerDay": {
+      "type": "number",
+      "title": "Prep calls a day",
+      "description": "The most claude -p calls the share prep makes in one day.",
+      "default": 8
+    },
+    "prepTimeoutSeconds": {
+      "type": "number",
+      "title": "Prep time limit (seconds)",
+      "description": "The longest one prep call may run.",
+      "default": 1500
+    },
+    "sharePurposes": {
+      "type": "string",
+      "title": "Share purposes",
+      "description": "The purposes a share can leave the /unpack talk with, joined by '|' (the plan's purposes table).",
+      "default": "Remember|Learn|Look into|Try|Liked"
+    },
+    "learnHome": {
+      "type": "string",
+      "title": "Where Learn goes",
+      "description": "Where a share closed with the purpose Learn goes next, named in its talk note (a study topic).",
+      "default": "a study topic in the person's learning notes"
+    },
+    "lookIntoHome": {
+      "type": "string",
+      "title": "Where Look into goes",
+      "description": "Where a share closed with the purpose Look into goes next, named in its talk note (a research question).",
+      "default": "a research note in the person's research folder"
+    },
+    "prepBrowsers": {
+      "type": "string",
+      "title": "How prep reads pages",
+      "description": "The prep prompt's line on which tools read a page, in order of preference; name the browsers this Mac has (for example a headless browser for JavaScript pages, a signed-in one for pages behind a login).",
+      "default": "Web fetch and web search first. For a page that needs JavaScript or many pages, or one behind a login, a browser tool you have (an MCP browser), when there is one."
+    },
+    "sweep": {
+      "type": "string",
+      "title": "Daily memory sweep",
+      "description": "'on' makes the daily sweep list (sweep/prepare.py) and shows the start-up line when one waits; anything else is off.",
+      "default": "off"
+    },
+    "sweepNotify": {
+      "type": "string",
+      "title": "Sweep note on Telegram",
+      "description": "'on' sends one short note with the share bot when a new sweep list has open items, at most once a day (information only: no buttons, no answers read); anything else is off.",
+      "default": "off"
+    },
+    "mapSearchDirs": {
+      "type": "string",
+      "title": "Where to look for projects (memory map)",
+      "description": "Folders, joined by ':', searched up to 3 levels deep for git projects, so the memory map can name each project's facts.",
+      "default": "~"
+    },
+    "sweepHour": {
+      "type": "number",
+      "title": "Sweep list made from (hour)",
+      "description": "From this hour (0-23, local) the day's sweep list is made; before it, the previous day's list is made if missing.",
+      "default": 21,
+      "min": 0
+    },
+    "sweepRateLines": {
+      "type": "number",
+      "title": "Memory lines to rate a day",
+      "description": "How many memory lines the message search showed since the last sweep list the sweep asks to rate as useful or noise, at most.",
+      "default": 3,
+      "min": 0
+    },
+    "sweepFacts": {
+      "type": "number",
+      "title": "Facts to check a day",
+      "description": "How many facts saved since the last sweep list the sweep asks to confirm, fix or forget, at most (newest first).",
+      "default": 5,
+      "min": 0
+    },
+    "chatSummary": {
+      "type": "string",
+      "title": "Chat summaries",
+      "description": "'on' makes the nightly job (sweep/prepare.py, from sweepHour) write a three-line summary at the top of each chat note that has none, with one small-model call per chat (claude -p, this plugin switched off for that run); anything else is off. Works with the sweep setting off too.",
+      "default": "on"
+    },
+    "chatSummaryPerDay": {
+      "type": "number",
+      "title": "Chat summaries a day",
+      "description": "The most chat summary calls in one day; chats over it wait for the next night.",
+      "default": 40,
+      "min": 0
+    },
+    "chatSummaryMinMessages": {
+      "type": "number",
+      "title": "Chat summary: fewest messages of the person",
+      "description": "A chat gets a summary only when it holds at least this many of the person's own messages (not a worker's brief, an orchestration message or a scheduled task), so worker sessions and one-line program runs are skipped.",
+      "default": 2,
+      "min": 1
+    }
+  }
+}

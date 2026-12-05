@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Template: second-nature's daily memory sweep, sweep/prepare.py every 30 minutes (it makes the day's list once,
+  from sweepHour on). install_launchd.sh fills __PLUGIN_ROOT__, __HOME__, __PATH__ and __PYTHON__ and writes it to
+  ~/Library/LaunchAgents; loading it is a separate step (plugin/README.md, "The daily memory sweep").
+  A launchd job gets no plugin settings from Claude Code: installing this job is the sweep's switch for it
+  (sweep on); set sweepNotify to on here for the Telegram note.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.second-nature.sweep-prepare</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>__PYTHON__</string>
+    <string>__PLUGIN_ROOT__/sweep/prepare.py</string>
+  </array>
+  <key>StartInterval</key>
+  <integer>1800</integer>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>LowPriorityIO</key>
+  <true/>
+  <key>Nice</key>
+  <integer>10</integer>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>__PATH__</string>
+    <key>CLAUDE_PLUGIN_OPTION_sweep</key>
+    <string>on</string>
+    <key>CLAUDE_PLUGIN_OPTION_sweepNotify</key>
+    <string>off</string>
+  </dict>
+  <key>StandardOutPath</key>
+  <string>__HOME__/Library/Logs/second-nature-sweep.log</string>
+  <key>StandardErrorPath</key>
+  <string>__HOME__/Library/Logs/second-nature-sweep.log</string>
+</dict>
+</plist>
